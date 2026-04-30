@@ -528,6 +528,13 @@
       <span class="total-label">Total</span>
       <span class="total-montant" id="total-montant">0 €</span>
     </div>
+    <div id="promo-zone" style="display:none; margin-top:16px;">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="promo-input" type="text" placeholder="Code secret 🤫" style="flex:1;border:2px solid #E5D5C5;border-radius:999px;padding:8px 16px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:700;outline:none;transition:border-color 0.2s;" onfocus="this.style.borderColor='var(--rouge)'" onblur="this.style.borderColor='#E5D5C5'" onkeydown="if(event.key==='Enter') appliquerPromo()">
+        <button onclick="appliquerPromo()" style="background:var(--jaune);color:#8B6914;border:none;border-radius:999px;padding:8px 18px;font-family:'Nunito',sans-serif;font-weight:900;font-size:13px;cursor:pointer;box-shadow:2px 2px 0 #B8860B;white-space:nowrap;">Valider ✓</button>
+      </div>
+      <div id="promo-msg" style="margin-top:8px;font-size:13px;min-height:18px;text-align:center;"></div>
+    </div>
     <button class="btn-commander" id="btn-commander" style="display:none" onclick="commander()">
       🍕 Commander !
     </button>
@@ -631,16 +638,41 @@ function retirerDuPanier(index) {
   renderPanier();
 }
 
+let promoAppliquee = false;
+
+function appliquerPromo() {
+  const val = document.getElementById('promo-input').value.trim().toUpperCase();
+  const msg = document.getElementById('promo-msg');
+  if (val === 'BISOU') {
+    promoAppliquee = true;
+    msg.innerHTML = '🎉 <strong style="color:var(--vert)">Code valide ! Tout est gratuit !</strong> 🎉';
+    document.getElementById('total-montant').innerHTML = '<span style="text-decoration:line-through;font-size:24px;color:#C4A89A" id="total-barre"></span> <span style="color:var(--vert)">0 €</span>';
+    // Mettre à jour le montant barré
+    const total = panier.reduce((s, p) => s + p.prix, 0);
+    document.getElementById('total-barre').textContent = total + ' €';
+    document.getElementById('promo-input').disabled = true;
+  } else {
+    promoAppliquee = false;
+    msg.innerHTML = '<span style="color:var(--rouge)">❌ Code incorrect… essaie encore !</span>';
+  }
+}
+
 function renderPanier() {
   const container = document.getElementById('panier-items');
   const totalEl = document.getElementById('panier-total');
   const montantEl = document.getElementById('total-montant');
   const btnCmd = document.getElementById('btn-commander');
+  const promoZone = document.getElementById('promo-zone');
 
   if (panier.length === 0) {
     container.innerHTML = '<div class="panier-vide">Votre panier est vide… choisissez une pizza !</div>';
     totalEl.style.display = 'none';
     btnCmd.style.display = 'none';
+    promoZone.style.display = 'none';
+    promoAppliquee = false;
+    document.getElementById('promo-input').value = '';
+    document.getElementById('promo-input').disabled = false;
+    document.getElementById('promo-msg').innerHTML = '';
     return;
   }
 
@@ -655,13 +687,17 @@ function renderPanier() {
   `).join('');
 
   const total = panier.reduce((s, p) => s + p.prix, 0);
-  montantEl.textContent = total + ' €';
+  if (promoAppliquee) {
+    montantEl.innerHTML = `<span style="text-decoration:line-through;font-size:24px;color:#C4A89A">${total} €</span> <span style="color:var(--vert)">0 €</span>`;
+  } else {
+    montantEl.textContent = total + ' €';
+  }
   totalEl.style.display = 'flex';
   btnCmd.style.display = 'block';
+  promoZone.style.display = 'block';
 }
 
 function commander() {
-  // Grouper par pizza
   const compte = {};
   panier.forEach(p => {
     if (!compte[p.id]) compte[p.id] = { ...p, qte: 0 };
@@ -671,12 +707,16 @@ function commander() {
     `${p.emoji} <strong>${p.nom}</strong> × ${p.qte} — ${p.prix * p.qte} €`
   ).join('<br>');
   const total = panier.reduce((s, p) => s + p.prix, 0);
+  const totalAffiche = promoAppliquee
+    ? `<span style="text-decoration:line-through;color:#C4A89A">${total} €</span> <span style="color:var(--vert)">0 € 🎉</span>`
+    : `${total} €`;
 
   document.getElementById('modal-texte').innerHTML =
-    `${lignes}<br><br><span style="font-family:'Chewy',cursive;font-size:22px;color:var(--rouge)">Total : ${total} €</span><br><br>`;
+    `${lignes}<br><br><span style="font-family:'Chewy',cursive;font-size:22px;color:var(--rouge)">Total : ${totalAffiche}</span><br><br>`;
 
   document.getElementById('modal').classList.add('visible');
   panier.length = 0;
+  promoAppliquee = false;
   renderPanier();
 }
 
